@@ -73,7 +73,7 @@ Everything tunable is in the **Config** node:
 | `slackChannel` | `lab-support-alerts` | your channel |
 | `ticketPipelineId` / `ticketStageId` | `0` / `1` | your real ids (setup guide 3.4) |
 | `stageAfterApproval` / `stageAfterRejection` | `2` / `3` | your real stage ids |
-| `defaultOwnerId` | *(empty)* | your owner id |
+| `defaultOwnerId` | `98177135` | your owner id — fallback when a category is not in the routing map |
 
 > The Slack channel name is also set on the two Slack nodes directly — the
 > Config value documents intent, but n8n resource locators cannot be driven from
@@ -88,19 +88,28 @@ HubSpot** Code node instead:
 
 ```js
 const OWNER_BY_CATEGORY = {
-  instrument_integration: '',
-  data_pipeline: '',
-  workflow_config: '',
-  billing: '',
-  other: '',
+  instrument_integration: '98177135',
+  data_pipeline: '98177135',
+  workflow_config: '98177135',
+  billing: '98177135',
+  other: '98177135',
 };
 ```
 
 A Switch would need five branches re-converging into the same ticket-creation
 node — five extra nodes to express one lookup. The map is one editable place and
-routes identically. Left blank, a ticket is created **unassigned** rather than
-assigned to the wrong person. Swap in a Switch if you would rather see the
-branching on the canvas.
+routes identically. Swap in a Switch if you would rather see the branching on
+the canvas.
+
+**These ids are portal-specific.** They come from `GET /crm/v3/owners` and mean
+nothing in another HubSpot account — if you point this at a different portal,
+re-run that call and replace them. All five currently resolve to the same person
+because this portal has one owner; the per-category shape is kept so splitting
+the queues later is a one-line edit per row.
+
+A category missing from the map falls back to `Config.defaultOwnerId`. If both
+are empty the ticket is created **unassigned** — deliberately, rather than
+assigned to the wrong person.
 
 ### Why 502, not 200
 
@@ -117,8 +126,9 @@ one alone leaves a hole.
 ### Why not the HubSpot node for tickets
 
 n8n's HubSpot node does not expose user-defined custom properties on the ticket
-operation, and this pipeline must write `category`, `urgency`, and `ai_summary`.
-So ticket creation goes through the raw CRM v3 API on an HTTP Request node.
+operation, and this pipeline must write `hs_ticket_category`, `urgency`, and
+`ai_summary`. So ticket creation goes through the raw CRM v3 API on an HTTP
+Request node.
 Contacts still use the native node, whose Create/Update operation handles
 email deduplication for us.
 
