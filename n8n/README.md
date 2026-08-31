@@ -17,20 +17,27 @@ and re-importing deactivates them).
 
 ## Credentials
 
-Imported workflows never carry credentials; that is by design. Create these two
-in n8n and select them on the flagged nodes.
+These files reference two credentials **by name and id**. They contain no secret
+values — only pointers — so they are safe to commit, but the credentials
+themselves must exist in your n8n instance with matching ids:
 
-| Credential type | n8n internal name | Used by |
-|---|---|---|
-| HubSpot App Token | `hubspotAppToken` | `HubSpot: Upsert Contact` and every HubSpot HTTP Request node |
-| Slack API | `slackApi` | `Slack: Request Approval`, `Slack: Alert on Failure` |
+| Credential type | n8n internal name | id referenced | Used by |
+|---|---|---|---|
+| HubSpot App Token | `hubspotAppToken` | `hubspotLabSupp01` | `HubSpot: Upsert Contact` and every HubSpot HTTP Request node |
+| Slack API | `slackApi` | `slackLabSupport1` | `Slack: Request Approval`, `Slack: Alert on Failure` |
+
+If you create the credentials through the n8n UI they will get random ids
+instead, and the nodes will show "credential not found" — just re-select yours
+from each node's dropdown once.
 
 The HTTP Request nodes use **Predefined Credential Type → HubSpot App Token**,
 so the *same* HubSpot credential serves both them and the native HubSpot node.
 You do not need two.
 
-The Slack credential needs both the bot token **and** the Signing Secret — the
-approval operation will not work with the token alone.
+The Slack credential needs the bot token. The **Signing Secret is optional for
+this setup** — it is only required for n8n's "Capture Who Responded" mode, which
+resolves buttons inside Slack and needs public HTTPS. Verified working here with
+the access token alone.
 
 ---
 
