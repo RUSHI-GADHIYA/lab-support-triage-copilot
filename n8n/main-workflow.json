@@ -1,0 +1,586 @@
+{
+  "id": "LabTriageMain001",
+  "name": "Lab Support Triage Copilot - Main Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lab-support-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Webhook: Support Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1040,
+        300
+      ],
+      "webhookId": "a7f1c3e2-1111-4a2b-9c3d-5e6f7a8b9c0d"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-hubspot-base",
+              "name": "hubspotBase",
+              "value": "https://api.hubapi.com",
+              "type": "string"
+            },
+            {
+              "id": "cfg-agent-url",
+              "name": "agentUrl",
+              "value": "http://host.docker.internal:8000/triage",
+              "type": "string"
+            },
+            {
+              "id": "cfg-slack-channel",
+              "name": "slackChannel",
+              "value": "lab-support-alerts",
+              "type": "string"
+            },
+            {
+              "id": "cfg-pipeline",
+              "name": "ticketPipelineId",
+              "value": "0",
+              "type": "string"
+            },
+            {
+              "id": "cfg-stage-new",
+              "name": "ticketStageId",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "cfg-stage-approved",
+              "name": "stageAfterApproval",
+              "value": "2",
+              "type": "string"
+            },
+            {
+              "id": "cfg-stage-rejected",
+              "name": "stageAfterRejection",
+              "value": "3",
+              "type": "string"
+            },
+            {
+              "id": "cfg-default-owner",
+              "name": "defaultOwnerId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -820,
+        300
+      ],
+      "notes": "Edit these, not the nodes downstream. Get real pipeline/stage/owner ids from docs/setup-guide.md section 3.4. Point hubspotBase at http://host.docker.internal:8010/hubspot to run against the local mocks."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate and normalize the inbound payload (spec section 6).\n// Deliberately does NOT throw on a bad payload: a malformed client request is\n// a 400, not an incident. Only genuine failures should reach the error workflow.\n\nconst REQUIRED = ['customer_email', 'message'];\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nconst out = [];\n\nfor (const item of $input.all()) {\n  const body = item.json.body ?? item.json;\n  const errors = [];\n\n  for (const field of REQUIRED) {\n    const value = body?.[field];\n    if (value === undefined || value === null || String(value).trim() === '') {\n      errors.push(field + ' is required');\n    }\n  }\n\n  const email = String(body?.customer_email ?? '').trim();\n  if (email && !EMAIL_RE.test(email)) {\n    errors.push('customer_email is not a valid email address');\n  }\n\n  out.push({\n    json: {\n      valid: errors.length === 0,\n      errors,\n      ticket: {\n        customer_name: String(body?.customer_name ?? '').trim() || 'Unknown',\n        customer_email: email,\n        company: body?.company ?? null,\n        instrument_type: body?.instrument_type ?? null,\n        message: String(body?.message ?? '').trim(),\n        submitted_at: body?.submitted_at ?? new Date().toISOString(),\n      },\n    },\n  });\n}\n\nreturn out;"
+      },
+      "id": "33333333-3333-4333-8333-333333333333",
+      "name": "Validate & Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "44444444-4444-4444-8444-444444444444",
+      "name": "If: Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'rejected', error: 'Invalid payload', details: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Respond 400: Invalid Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -160,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.agentUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.ticket) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "66666666-6666-4666-8666-666666666666",
+      "name": "Call Triage Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "notes": "host.docker.internal, NOT localhost: inside the container localhost is the container itself. On failure the error output responds 502 to the caller and then Stop and Error marks the execution failed, so the Error Trigger workflow fires.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge the customer's ticket with the agent's triage result and build the\n// exact payloads the HubSpot and Slack nodes will send. Keeping the shaping\n// here means the HTTP nodes stay dumb and there is one place to change.\n\n// --- Owner routing -------------------------------------------------------\n// Spec section 7, Phase 4: assign an owner per category. Fill these in with\n// real owner ids from GET /crm/v3/owners (docs/setup-guide.md section 3.4).\n// Left blank, the ticket is created unassigned rather than assigned wrongly.\nconst OWNER_BY_CATEGORY = {\n  instrument_integration: '',\n  data_pipeline: '',\n  workflow_config: '',\n  billing: '',\n  other: '',\n};\n\nconst URGENCY_ICON = {\n  critical: ':rotating_light:',\n  high: ':large_orange_diamond:',\n  medium: ':large_blue_diamond:',\n  low: ':white_circle:',\n};\n\nconst cfg = $('Config').first().json;\nconst ticket = $('Validate & Normalize').first().json.ticket;\nconst triage = $input.first().json;\n\nconst ownerId = OWNER_BY_CATEGORY[triage.category] || cfg.defaultOwnerId || '';\n\nconst subject = ('[' + triage.urgency.toUpperCase() + '] ' +\n  (ticket.company || ticket.customer_name) + ': ' + triage.summary).slice(0, 240);\n\nconst properties = {\n  subject,\n  content: ticket.message,\n  hs_pipeline: cfg.ticketPipelineId,\n  hs_pipeline_stage: cfg.ticketStageId,\n  category: triage.category,\n  urgency: triage.urgency,\n  ai_summary: triage.summary,\n};\nif (ownerId) properties.hubspot_owner_id = ownerId;\n\nconst nameParts = ticket.customer_name.split(' ').filter(Boolean);\nconst firstName = nameParts.shift() || '';\nconst lastName = nameParts.join(' ');\n\n// The rep should be able to decide from this message alone, without opening\n// HubSpot -- that is the Phase 5 acceptance criterion.\nconst slackMessage = [\n  (URGENCY_ICON[triage.urgency] || '') + ' *AI DRAFT - NOT YET SENT TO THE CUSTOMER*',\n  '',\n  '*From:* ' + ticket.customer_name + ' <' + ticket.customer_email + '>' +\n    (ticket.company ? '  (' + ticket.company + ')' : ''),\n  '*Instrument:* ' + (ticket.instrument_type || 'not provided'),\n  '*Category:* `' + triage.category + '`   *Urgency:* `' + triage.urgency + '`' +\n    '   *Confidence:* ' + Math.round((triage.confidence ?? 0) * 100) + '%',\n  '',\n  '*What they wrote:*',\n  '> ' + ticket.message.replace(/\\n/g, '\\n> '),\n  '',\n  '*Internal summary:* ' + triage.summary,\n  '',\n  '*Proposed reply (review before sending):*',\n  '```' + triage.drafted_reply + '```',\n  '',\n  '_Approving records the decision in HubSpot. Nothing is emailed to the customer automatically._',\n].join('\\n');\n\nreturn [{\n  json: {\n    ticket,\n    triage,\n    subject,\n    ownerId,\n    contact: {\n      email: ticket.customer_email,\n      firstName,\n      lastName,\n      companyName: ticket.company || '',\n    },\n    ticketBody: { properties },\n    slackMessage,\n  },\n}];"
+      },
+      "id": "77777777-7777-4777-8777-777777777777",
+      "name": "Shape for HubSpot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'accepted', triage: $json.triage, note: 'Ticket is being created in HubSpot; the drafted reply is awaiting human approval in Slack.' }) }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "88888888-8888-4888-8888-888888888888",
+      "name": "Respond 202: Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        280,
+        160
+      ],
+      "notes": "Responds before the approval step so the caller is not held open for however long a human takes to click Approve."
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.contact.email }}",
+        "additionalFields": {
+          "firstName": "={{ $json.contact.firstName }}",
+          "lastName": "={{ $json.contact.lastName }}",
+          "companyName": "={{ $json.contact.companyName }}"
+        },
+        "options": {}
+      },
+      "id": "99999999-9999-4999-8999-999999999999",
+      "name": "HubSpot: Upsert Contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        160
+      ],
+      "notes": "Create-or-update by email. HubSpot deduplicates on email, so re-posting the same ticket will not create a second contact."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v3/objects/tickets",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Shape for HubSpot').first().json.ticketBody) }}",
+        "options": {}
+      },
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "HubSpot: Create Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        160
+      ],
+      "notes": "Uses the raw CRM v3 API rather than the HubSpot node because the node does not expose the custom properties category / urgency / ai_summary. Reuses the same HubSpot App Token credential."
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v4/objects/tickets/{{ $json.id }}/associations/default/contacts/{{ $('HubSpot: Upsert Contact').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {}
+      },
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "HubSpot: Associate Ticket to Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        940,
+        160
+      ],
+      "notes": "The v4 'default' association endpoint avoids hardcoding an associationTypeId that could drift."
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "lab-support-alerts"
+        },
+        "message": "={{ $('Shape for HubSpot').first().json.slackMessage }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve draft",
+            "buttonApprovalStyle": "primary",
+            "disapproveLabel": "Reject",
+            "buttonDisapprovalStyle": "secondary"
+          }
+        },
+        "options": {}
+      },
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "name": "Slack: Request Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1160,
+        160
+      ],
+      "webhookId": "b8e2d4f3-2222-4b3c-9d4e-6f7a8b9c0d1e",
+      "notes": "Human-in-the-loop gate. The execution pauses here until a rep clicks a button; nothing reaches the customer either way."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "approved-check",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "name": "If: Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1380,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v3/objects/tickets/{{ $('HubSpot: Create Ticket').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { hs_pipeline_stage: $('Config').first().json.stageAfterApproval, ai_summary: 'APPROVED by rep. ' + $('Shape for HubSpot').first().json.triage.summary } }) }}",
+        "options": {}
+      },
+      "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      "name": "HubSpot: Mark Approved",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v3/objects/tickets/{{ $('HubSpot: Create Ticket').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { hs_pipeline_stage: $('Config').first().json.stageAfterRejection, ai_summary: 'AI DRAFT REJECTED - needs a manual reply. ' + $('Shape for HubSpot').first().json.triage.summary } }) }}",
+        "options": {}
+      },
+      "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      "name": "HubSpot: Flag for Manual Handling",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1600,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', error: 'Triage agent unavailable', detail: ($json.error && ($json.error.message || $json.error.description)) || 'The triage service did not return a result.' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "10101010-1010-4101-8101-101010101010",
+      "name": "Respond 502: Triage Failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        60,
+        400
+      ],
+      "notes": "Without this the caller receives HTTP 200 and an empty body when the agent is down, and believes the ticket was accepted."
+    },
+    {
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "=Triage agent call failed: {{ ($json.error && ($json.error.message || $json.error.description)) || 'no detail returned' }}"
+      },
+      "id": "20202020-2020-4202-8202-202020202020",
+      "name": "Stop and Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        280,
+        400
+      ],
+      "notes": "Marks the execution as failed after the caller has been answered, so the Error Trigger workflow still fires."
+    }
+  ],
+  "connections": {
+    "Webhook: Support Request": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize": {
+      "main": [
+        [
+          {
+            "node": "If: Payload Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: Payload Valid?": {
+      "main": [
+        [
+          {
+            "node": "Call Triage Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400: Invalid Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Triage Agent": {
+      "main": [
+        [
+          {
+            "node": "Shape for HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502: Triage Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape for HubSpot": {
+      "main": [
+        [
+          {
+            "node": "Respond 202: Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202: Accepted": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Upsert Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Upsert Contact": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Create Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Create Ticket": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Associate Ticket to Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Associate Ticket to Contact": {
+      "main": [
+        [
+          {
+            "node": "Slack: Request Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Request Approval": {
+      "main": [
+        [
+          {
+            "node": "If: Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: Approved?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Mark Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: Flag for Manual Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 502: Triage Failed": {
+      "main": [
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LabTriageErr0001"
+  },
+  "pinData": {}
+}

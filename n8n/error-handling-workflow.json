@@ -1,0 +1,82 @@
+{
+  "id": "LabTriageErr0001",
+  "name": "Lab Support Triage Copilot - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1111111-1111-4111-8111-111111111111",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        300
+      ],
+      "notes": "Fires when any workflow that names this one as its Error Workflow fails. Set that in the main workflow: ... menu -> Settings -> Error Workflow."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build a single readable alert from n8n's error payload.\n// Shapes differ between a node failure and a trigger failure, so every field\n// is read defensively -- an alert that throws while reporting an error is\n// worse than no alert at all.\n\nconst e = $input.first().json ?? {};\nconst wf = e.workflow ?? {};\nconst ex = e.execution ?? {};\nconst err = ex.error ?? e.error ?? {};\n\nconst failedNode = ex.lastNodeExecuted || err.node?.name || 'unknown node';\nconst message = err.message || 'No error message was provided.';\nconst stack = (err.stack || '').split('\\n').slice(0, 3).join('\\n');\n\n// n8n only fills execution.url when N8N_EDITOR_BASE_URL / WEBHOOK_URL is set.\nconst executionUrl = ex.url\n  || (ex.id && wf.id ? 'http://localhost:5678/workflow/' + wf.id + '/executions/' + ex.id : null);\n\nconst text = [\n  ':x: *Lab Support Triage pipeline failed*',\n  '',\n  '*Workflow:* ' + (wf.name || 'unknown'),\n  '*Failed node:* `' + failedNode + '`',\n  '*Error:* ' + message,\n  stack ? '```' + stack + '```' : null,\n  executionUrl ? '*Execution:* ' + executionUrl : '*Execution:* (id ' + (ex.id ?? 'unknown') + ')',\n  '',\n  '_This ticket was NOT written to HubSpot and no rep was notified. It needs manual handling._',\n].filter(Boolean).join('\\n');\n\nreturn [{ json: { text, failedNode, message, executionUrl, workflowName: wf.name ?? null } }];"
+      },
+      "id": "e2222222-2222-4222-8222-222222222222",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "lab-support-alerts"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "e3333333-3333-4333-8333-333333333333",
+      "name": "Slack: Alert on Failure",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        40,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Slack: Alert on Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
