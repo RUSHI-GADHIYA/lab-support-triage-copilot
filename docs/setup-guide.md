@@ -77,11 +77,17 @@ finished starting. Wait and retry.
 docker run -d --name n8n \
   -p 5678:5678 \
   -v n8n_data:/home/node/.n8n \
-  -e N8N_RUNNERS_ENABLED=true \
-  -e WEBHOOK_URL=http://localhost:5678/ \
+  -e N8N_WEBHOOK_URL=http://localhost:5678/ \
   -e GENERIC_TIMEZONE=Asia/Kolkata \
   n8nio/n8n:2.37.1
 ```
+
+Two notes, both confirmed against 2.37.1 while building this:
+
+- Use `N8N_WEBHOOK_URL`, not `WEBHOOK_URL`. The old name still works but prints a
+  deprecation warning on every boot.
+- Do **not** set `N8N_RUNNERS_ENABLED`. It is deprecated in 2.x — n8n explicitly
+  asks you to remove it.
 
 The tag is pinned deliberately. n8n 2.x changed workflow JSON shapes from the
 1.x line, and the workflow files in `n8n/` were authored against 2.37.1.
@@ -311,11 +317,20 @@ Not required for the demo. Skip it unless you are deploying for real.
 4. Open each red-flagged node and pick the credential you created
    (`HubSpot Lab Support` / `Slack Lab Support`) from the dropdown. Imported
    workflows never carry credentials — this step is expected.
-5. In the main workflow: **⋯ menu → Settings → Error Workflow** and select the
-   error-handling workflow. Save.
+5. The main workflow already names the error handler in its saved settings, so
+   there is nothing to wire by hand. To confirm: **⋯ menu → Settings → Error
+   Workflow** should read *Lab Support Triage Copilot - Error Handler*.
 6. Set the workflow variables described in `n8n/README.md` (the HubSpot
    pipeline/stage/owner IDs you looked up in 3.4).
-7. Click **Active** to enable the production webhook.
+7. Click **Active** to enable the production webhook — on **both** workflows.
+
+> **The error workflow must be Active too.** n8n refuses to run an inactive
+> error workflow: it logs `Workflow ... is not active and cannot be executed`
+> and the alert is silently lost. This one bit during the build.
+
+> **Re-importing deactivates a workflow.** If you later import an updated
+> `main-workflow.json` over the existing one, n8n flips it back to inactive and
+> the webhook starts returning 404. Toggle **Active** again after every import.
 
 ---
 
