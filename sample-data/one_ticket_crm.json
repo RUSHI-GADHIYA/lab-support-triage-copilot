@@ -1,0 +1,8 @@
+{
+  "customer_name": "Priya Nair",
+  "customer_email": "priya.nair@genolab.example.com",
+  "company": "GenoLab Diagnostics",
+  "instrument_type": "Agilent HPLC",
+  "message": "Our HPLC stopped syncing runs to LIMS after last night's software update. Samples are backing up and we need this fixed today.",
+  "submitted_at": "2026-08-30T09:12:00Z"
+}

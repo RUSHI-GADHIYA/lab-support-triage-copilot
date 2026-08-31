@@ -35,8 +35,8 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "mode": "name",
-          "value": "lab-support-alerts"
+          "mode": "id",
+          "value": "C0BULBLEVPA"
         },
         "text": "={{ $json.text }}",
         "otherOptions": {}
@@ -48,7 +48,13 @@
       "position": [
         40,
         300
-      ]
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "slackLabSupport1",
+          "name": "Slack Lab Support"
+        }
+      }
     }
   ],
   "connections": {

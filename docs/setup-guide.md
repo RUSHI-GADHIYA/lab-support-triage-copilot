@@ -143,6 +143,11 @@ docker rm -f n8n          # remove container (the volume survives)
    | `crm.objects.contacts.write` | create or update the contact |
    | `crm.objects.tickets.read` | read tickets back |
    | `crm.objects.tickets.write` | create the ticket and associate it |
+   | `crm.objects.owners.read` | look up owner ids for routing (step 3.4) |
+
+   > Without `crm.objects.owners.read`, `GET /crm/v3/owners` returns **403** and
+   > you cannot look up the owner ids that step 3.4 needs. Everything else still
+   > works — tickets are simply created unassigned.
 
 6. Click **Create app**, then **Continue creating**.
 7. Click **Show token**, then **Copy**.
@@ -162,14 +167,18 @@ is what the API uses.
 2. Set the **Object type** dropdown to **Ticket properties**.
 3. Click **Create property** and make each of the following.
 
-**Property 1 — Category**
+**Property 1 — Category** *(edit HubSpot's existing one, don't create a new one)*
 
-- Label: `Category`
-- Description: `AI-assigned support category`
+HubSpot ships a **built-in** ticket property labelled "Category" whose internal
+name is `hs_ticket_category`. Creating your own property labelled "Category"
+lands on that same built-in field rather than making a new `category` property —
+which is fine, and in fact better: the built-in field appears in HubSpot's
+native ticket UI and reporting. **The workflow writes `hs_ticket_category`.**
+
+- Find **Category** in the Ticket properties list and click **Edit**
 - Field type: **Dropdown select**
-- Click **Create property**, then set the internal name (click *Edit* next to
-  the auto-generated name under the label field) to exactly `category`
-- Options — add these five, where the *internal value* must match exactly:
+- Options — replace the defaults with these five, where the *internal value*
+  must match exactly:
 
   | Label | Internal value |
   |---|---|
@@ -190,11 +199,23 @@ is what the API uses.
 - Label: `AI Summary`, internal name exactly `ai_summary`
 - Field type: **Single-line text**
 
-> HubSpot auto-generates an internal name from the label, and it will often
-> produce something like `category__1` if a similar name exists. Always open the
-> internal-name editor and confirm it reads exactly `category`, `urgency`, and
-> `ai_summary`. A mismatch here is silent — HubSpot returns 400 with a
-> `PROPERTY_DOESNT_EXIST` message when the workflow runs.
+> For **Urgency** and **AI Summary**, HubSpot auto-generates an internal name
+> from the label and will produce something like `urgency__1` if a similar name
+> already exists. Open the internal-name editor and confirm they read exactly
+> `urgency` and `ai_summary`. A mismatch is silent until the workflow runs, when
+> HubSpot returns 400 `PROPERTY_DOESNT_EXIST`.
+
+Confirm all three landed correctly before moving on:
+
+```bash
+TOKEN=$(grep HUBSPOT_PRIVATE_APP_TOKEN .env | cut -d= -f2 | tr -d '"')
+curl -s https://api.hubapi.com/crm/v3/properties/tickets \
+  -H "Authorization: Bearer $TOKEN" \
+  | python -c "import json,sys; [print(r['name'], r.get('options') and [o['value'] for o in r['options']]) for r in json.load(sys.stdin)['results'] if r['name'] in ('hs_ticket_category','urgency','ai_summary')]"
+```
+
+You want three lines back: `hs_ticket_category` with the five categories,
+`urgency` with the four levels, and `ai_summary`.
 
 ### 3.4 Look up your pipeline, stage, and owner IDs
 
@@ -339,8 +360,16 @@ Not required for the demo. Skip it unless you are deploying for real.
 ```bash
 curl -X POST http://localhost:5678/webhook/lab-support-intake \
   -H "Content-Type: application/json" \
-  -d @sample-data/one_ticket.json
+  -d @sample-data/one_ticket_crm.json
 ```
+
+> **Use the `_crm` sample files against real HubSpot.** The spec's sample
+> tickets use `.example` email addresses, and HubSpot's email validation rejects
+> that TLD outright with `INVALID_EMAIL`. `sample_tickets_crm.json` and
+> `one_ticket_crm.json` are the same four tickets with `@<company>.example.com`
+> addresses — still an IANA-reserved domain that can never belong to a real
+> person, but with a TLD HubSpot accepts. The original files are unchanged and
+> are what the test suite uses.
 
 You should see, within a few seconds:
 
@@ -363,8 +392,12 @@ the failed node.
 |---|---|---|
 | n8n HTTP node: `ECONNREFUSED 127.0.0.1:8000` | Container `localhost` is the container | Use `http://host.docker.internal:8000/triage` |
 | `openai_key_configured: false` | `.env` missing or in the wrong folder | It belongs in the repo root |
-| HubSpot 400 `PROPERTY_DOESNT_EXIST` | Custom property internal name mismatch | Confirm exactly `category`, `urgency`, `ai_summary` |
-| HubSpot 403 | Missing scope on the Private App | Re-check the four scopes in 3.2 |
+| HubSpot 400 `PROPERTY_DOESNT_EXIST` | Custom property internal name mismatch | Confirm exactly `hs_ticket_category`, `urgency`, `ai_summary` |
+| HubSpot 400 `INVALID_EMAIL` | `.example` addresses from the spec sample data | Use the `_crm` sample files (section 6) |
+| HubSpot 400 on the association step | Contact id resolved empty | n8n's HubSpot node returns `vid`, not `id` — the workflow already handles both |
+| HubSpot 403 on `/crm/v3/owners` | Missing `crm.objects.owners.read` | Add the scope in 3.2 and reinstall |
+| HubSpot 403 elsewhere | Missing scope on the Private App | Re-check the scopes in 3.2 |
+| Slack `missing_scope` on `conversations.list` | No `channels:read` | Not needed — the workflow targets the channel by id |
 | Slack `not_in_channel` | Bot never invited | `/invite @Lab Support Triage` in the channel |
 | Slack `missing_scope` | `chat:write` not granted | Add scope, then **reinstall** the app |
 | Approval buttons do nothing | n8n not reachable from the browser | Confirm `WEBHOOK_URL` matches how you open n8n |

@@ -178,7 +178,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Merge the customer's ticket with the agent's triage result and build the\n// exact payloads the HubSpot and Slack nodes will send. Keeping the shaping\n// here means the HTTP nodes stay dumb and there is one place to change.\n\n// --- Owner routing -------------------------------------------------------\n// Spec section 7, Phase 4: assign an owner per category. Fill these in with\n// real owner ids from GET /crm/v3/owners (docs/setup-guide.md section 3.4).\n// Left blank, the ticket is created unassigned rather than assigned wrongly.\nconst OWNER_BY_CATEGORY = {\n  instrument_integration: '',\n  data_pipeline: '',\n  workflow_config: '',\n  billing: '',\n  other: '',\n};\n\nconst URGENCY_ICON = {\n  critical: ':rotating_light:',\n  high: ':large_orange_diamond:',\n  medium: ':large_blue_diamond:',\n  low: ':white_circle:',\n};\n\nconst cfg = $('Config').first().json;\nconst ticket = $('Validate & Normalize').first().json.ticket;\nconst triage = $input.first().json;\n\nconst ownerId = OWNER_BY_CATEGORY[triage.category] || cfg.defaultOwnerId || '';\n\nconst subject = ('[' + triage.urgency.toUpperCase() + '] ' +\n  (ticket.company || ticket.customer_name) + ': ' + triage.summary).slice(0, 240);\n\nconst properties = {\n  subject,\n  content: ticket.message,\n  hs_pipeline: cfg.ticketPipelineId,\n  hs_pipeline_stage: cfg.ticketStageId,\n  category: triage.category,\n  urgency: triage.urgency,\n  ai_summary: triage.summary,\n};\nif (ownerId) properties.hubspot_owner_id = ownerId;\n\nconst nameParts = ticket.customer_name.split(' ').filter(Boolean);\nconst firstName = nameParts.shift() || '';\nconst lastName = nameParts.join(' ');\n\n// The rep should be able to decide from this message alone, without opening\n// HubSpot -- that is the Phase 5 acceptance criterion.\nconst slackMessage = [\n  (URGENCY_ICON[triage.urgency] || '') + ' *AI DRAFT - NOT YET SENT TO THE CUSTOMER*',\n  '',\n  '*From:* ' + ticket.customer_name + ' <' + ticket.customer_email + '>' +\n    (ticket.company ? '  (' + ticket.company + ')' : ''),\n  '*Instrument:* ' + (ticket.instrument_type || 'not provided'),\n  '*Category:* `' + triage.category + '`   *Urgency:* `' + triage.urgency + '`' +\n    '   *Confidence:* ' + Math.round((triage.confidence ?? 0) * 100) + '%',\n  '',\n  '*What they wrote:*',\n  '> ' + ticket.message.replace(/\\n/g, '\\n> '),\n  '',\n  '*Internal summary:* ' + triage.summary,\n  '',\n  '*Proposed reply (review before sending):*',\n  '```' + triage.drafted_reply + '```',\n  '',\n  '_Approving records the decision in HubSpot. Nothing is emailed to the customer automatically._',\n].join('\\n');\n\nreturn [{\n  json: {\n    ticket,\n    triage,\n    subject,\n    ownerId,\n    contact: {\n      email: ticket.customer_email,\n      firstName,\n      lastName,\n      companyName: ticket.company || '',\n    },\n    ticketBody: { properties },\n    slackMessage,\n  },\n}];"
+        "jsCode": "// Merge the customer's ticket with the agent's triage result and build the\n// exact payloads the HubSpot and Slack nodes will send. Keeping the shaping\n// here means the HTTP nodes stay dumb and there is one place to change.\n\n// --- Owner routing -------------------------------------------------------\n// Spec section 7, Phase 4: assign an owner per category. Fill these in with\n// real owner ids from GET /crm/v3/owners (docs/setup-guide.md section 3.4).\n// Left blank, the ticket is created unassigned rather than assigned wrongly.\nconst OWNER_BY_CATEGORY = {\n  instrument_integration: '',\n  data_pipeline: '',\n  workflow_config: '',\n  billing: '',\n  other: '',\n};\n\nconst URGENCY_ICON = {\n  critical: ':rotating_light:',\n  high: ':large_orange_diamond:',\n  medium: ':large_blue_diamond:',\n  low: ':white_circle:',\n};\n\nconst cfg = $('Config').first().json;\nconst ticket = $('Validate & Normalize').first().json.ticket;\nconst triage = $input.first().json;\n\nconst ownerId = OWNER_BY_CATEGORY[triage.category] || cfg.defaultOwnerId || '';\n\nconst subject = ('[' + triage.urgency.toUpperCase() + '] ' +\n  (ticket.company || ticket.customer_name) + ': ' + triage.summary).slice(0, 240);\n\nconst properties = {\n  subject,\n  content: ticket.message,\n  hs_pipeline: cfg.ticketPipelineId,\n  hs_pipeline_stage: cfg.ticketStageId,\n  hs_ticket_category: triage.category,\n  urgency: triage.urgency,\n  ai_summary: triage.summary,\n};\nif (ownerId) properties.hubspot_owner_id = ownerId;\n\nconst nameParts = ticket.customer_name.split(' ').filter(Boolean);\nconst firstName = nameParts.shift() || '';\nconst lastName = nameParts.join(' ');\n\n// The rep should be able to decide from this message alone, without opening\n// HubSpot -- that is the Phase 5 acceptance criterion.\nconst slackMessage = [\n  (URGENCY_ICON[triage.urgency] || '') + ' *AI DRAFT - NOT YET SENT TO THE CUSTOMER*',\n  '',\n  '*From:* ' + ticket.customer_name + ' <' + ticket.customer_email + '>' +\n    (ticket.company ? '  (' + ticket.company + ')' : ''),\n  '*Instrument:* ' + (ticket.instrument_type || 'not provided'),\n  '*Category:* `' + triage.category + '`   *Urgency:* `' + triage.urgency + '`' +\n    '   *Confidence:* ' + Math.round((triage.confidence ?? 0) * 100) + '%',\n  '',\n  '*What they wrote:*',\n  '> ' + ticket.message.replace(/\\n/g, '\\n> '),\n  '',\n  '*Internal summary:* ' + triage.summary,\n  '',\n  '*Proposed reply (review before sending):*',\n  '```' + triage.drafted_reply + '```',\n  '',\n  '_Approving records the decision in HubSpot. Nothing is emailed to the customer automatically._',\n].join('\\n');\n\nreturn [{\n  json: {\n    ticket,\n    triage,\n    subject,\n    ownerId,\n    contact: {\n      email: ticket.customer_email,\n      firstName,\n      lastName,\n      companyName: ticket.company || '',\n    },\n    ticketBody: { properties },\n    slackMessage,\n  },\n}];"
       },
       "id": "77777777-7777-4777-8777-777777777777",
       "name": "Shape for HubSpot",
@@ -228,7 +228,13 @@
         500,
         160
       ],
-      "notes": "Create-or-update by email. HubSpot deduplicates on email, so re-posting the same ticket will not create a second contact."
+      "notes": "Create-or-update by email. HubSpot deduplicates on email, so re-posting the same ticket will not create a second contact.",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "hubspotLabSupp01",
+          "name": "HubSpot Lab Support"
+        }
+      }
     },
     {
       "parameters": {
@@ -249,12 +255,18 @@
         720,
         160
       ],
-      "notes": "Uses the raw CRM v3 API rather than the HubSpot node because the node does not expose the custom properties category / urgency / ai_summary. Reuses the same HubSpot App Token credential."
+      "notes": "Uses the raw CRM v3 API rather than the HubSpot node because the node does not expose the custom properties category / urgency / ai_summary. Reuses the same HubSpot App Token credential.",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "hubspotLabSupp01",
+          "name": "HubSpot Lab Support"
+        }
+      }
     },
     {
       "parameters": {
         "method": "PUT",
-        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v4/objects/tickets/{{ $json.id }}/associations/default/contacts/{{ $('HubSpot: Upsert Contact').first().json.id }}",
+        "url": "={{ $('Config').first().json.hubspotBase }}/crm/v4/objects/tickets/{{ $json.id }}/associations/default/contacts/{{ $('HubSpot: Upsert Contact').first().json.vid || $('HubSpot: Upsert Contact').first().json.id }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "hubspotAppToken",
         "options": {}
@@ -267,7 +279,13 @@
         940,
         160
       ],
-      "notes": "The v4 'default' association endpoint avoids hardcoding an associationTypeId that could drift."
+      "notes": "The v4 'default' association endpoint avoids hardcoding an associationTypeId. The contact id comes from `vid`: n8n's HubSpot node uses HubSpot's legacy v1 contacts API, which has no `id` field. Verified against a live execution.",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "hubspotLabSupp01",
+          "name": "HubSpot Lab Support"
+        }
+      }
     },
     {
       "parameters": {
@@ -277,8 +295,8 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "mode": "name",
-          "value": "lab-support-alerts"
+          "mode": "id",
+          "value": "C0BULBLEVPA"
         },
         "message": "={{ $('Shape for HubSpot').first().json.slackMessage }}",
         "responseType": "approval",
@@ -302,7 +320,13 @@
         160
       ],
       "webhookId": "b8e2d4f3-2222-4b3c-9d4e-6f7a8b9c0d1e",
-      "notes": "Human-in-the-loop gate. The execution pauses here until a rep clicks a button; nothing reaches the customer either way."
+      "notes": "Human-in-the-loop gate. The execution pauses here until a rep clicks a button; nothing reaches the customer either way.",
+      "credentials": {
+        "slackApi": {
+          "id": "slackLabSupport1",
+          "name": "Slack Lab Support"
+        }
+      }
     },
     {
       "parameters": {
@@ -356,7 +380,13 @@
       "position": [
         1600,
         60
-      ]
+      ],
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "hubspotLabSupp01",
+          "name": "HubSpot Lab Support"
+        }
+      }
     },
     {
       "parameters": {
@@ -376,7 +406,13 @@
       "position": [
         1600,
         260
-      ]
+      ],
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "hubspotLabSupp01",
+          "name": "HubSpot Lab Support"
+        }
+      }
     },
     {
       "parameters": {

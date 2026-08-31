@@ -1,0 +1,34 @@
+[
+  {
+    "customer_name": "Priya Nair",
+    "customer_email": "priya.nair@genolab.example.com",
+    "company": "GenoLab Diagnostics",
+    "instrument_type": "Agilent HPLC",
+    "message": "Our HPLC stopped syncing runs to LIMS after last night's software update. Samples are backing up and we need this fixed today.",
+    "submitted_at": "2026-08-30T09:12:00Z"
+  },
+  {
+    "customer_name": "Marcus Webb",
+    "customer_email": "mwebb@testcorediag.example.com",
+    "company": "TestCore Diagnostics",
+    "instrument_type": null,
+    "message": "We need help adding an approval step to our sample-intake workflow before results are released to clients.",
+    "submitted_at": "2026-08-30T10:41:00Z"
+  },
+  {
+    "customer_name": "Elena Voss",
+    "customer_email": "evoss@brightpathbio.example.com",
+    "company": "BrightPath Bio",
+    "instrument_type": null,
+    "message": "Can you confirm which pricing tier includes extra instrument connectors? Just planning next year's budget, no rush.",
+    "submitted_at": "2026-08-30T11:05:00Z"
+  },
+  {
+    "customer_name": "Sam Okafor",
+    "customer_email": "sokafor@veritydx.example.com",
+    "company": "VerityDx Labs",
+    "instrument_type": "QC pipeline",
+    "message": "Our automated QC pipeline hasn't flagged any failed batches in three days. We may have shipped bad results downstream — this is urgent.",
+    "submitted_at": "2026-08-30T11:47:00Z"
+  }
+]

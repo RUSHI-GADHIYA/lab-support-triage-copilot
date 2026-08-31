@@ -50,7 +50,7 @@ approval operation will not work with the token alone.
 | 10 | Respond 202: Accepted | `respondToWebhook` 1.5 | Answers the caller before the human approval step |
 | 11 | HubSpot: Upsert Contact | `hubspot` 2.2 | Create-or-update by email |
 | 12 | HubSpot: Create Ticket | `httpRequest` 4.5 | Raw CRM v3 — see "Why not the HubSpot node" below |
-| 13 | HubSpot: Associate Ticket to Contact | `httpRequest` 4.5 | v4 *default* association endpoint |
+| 13 | HubSpot: Associate Ticket to Contact | `httpRequest` 4.5 | v4 *default* association endpoint; contact id comes from `vid` |
 | 14 | Slack: Request Approval | `slack` 2.7 | `sendAndWait`, response type Approval — execution pauses here |
 | 15 | If: Approved? | `if` 2.3 | Branches on `$json.data.approved` |
 | 16 / 17 | HubSpot: Mark Approved / Flag for Manual Handling | `httpRequest` 4.5 | Moves the ticket stage and records the decision |
@@ -119,6 +119,31 @@ The association uses HubSpot's v4 **default** association endpoint
 (`PUT /crm/v4/objects/tickets/{id}/associations/default/contacts/{id}`) rather
 than posting an explicit `associationTypeId`, so there is no magic number to go
 stale.
+
+### The `vid` trap
+
+n8n's HubSpot node talks to HubSpot's **legacy v1 contacts API**, which returns
+the contact as `vid` — there is no `id` field. Reading `.id` yields `undefined`,
+which interpolates into the association URL as an empty string, so the request
+goes to `.../associations/default/contacts/` and HubSpot answers 400. That reads
+like an auth or permissions problem and is not.
+
+The node therefore uses `vid` with an `id` fallback:
+
+```
+{{ $('HubSpot: Upsert Contact').first().json.vid || $('HubSpot: Upsert Contact').first().json.id }}
+```
+
+Found by inspecting a real failed execution, not by reading docs.
+
+### Category is `hs_ticket_category`
+
+HubSpot ships a built-in ticket property labelled "Category" whose internal name
+is `hs_ticket_category`. A property you create labelled "Category" lands on that
+built-in field rather than creating a custom `category`. The workflow writes
+`hs_ticket_category`, which is the better target anyway — it shows up in
+HubSpot's native ticket UI and reporting. `urgency` and `ai_summary` are genuine
+custom properties.
 
 ---
 
