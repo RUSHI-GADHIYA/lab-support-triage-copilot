@@ -18,8 +18,8 @@ A diagnostics lab emails support: *"Our HPLC stopped syncing runs to LIMS after 
 | | |
 |---|---|
 | ![n8n pipeline canvas](docs/images/n8n-canvas.jpg) | **The pipeline in n8n.** Intake → validate → AI triage → HubSpot contact, ticket and association → Slack approval gate. The lower branch off the triage call is the failure path. |
-| ![Ticket in HubSpot](docs/images/hubspot-ticket.jpg) | **The result in HubSpot.** Category, Urgency and AI Summary written as ticket properties, associated to the contact and assigned to an owner by category. |
-| ![Slack approval request](docs/images/slack-approval.jpg) | **The human gate.** The rep gets the customer's message, the classification with a confidence score, and the proposed reply — with Approve and Reject buttons. The workflow pauses here. |
+| ![Ticket in HubSpot](docs/images/hubspot-ticket.jpg) | **The result in HubSpot.** The subject and summary were written by the agent, the contact was created and associated automatically, and the status advanced from *New* to *Waiting on contact* the moment the rep approved the draft in Slack. |
+| ![Slack approval request](docs/images/slack-approval.jpg) | **The human gate.** The rep gets the customer's message, the classification with a confidence score, and the proposed reply — with Approve and Reject buttons. The workflow pauses here until someone decides. |
 | ![n8n execution history](docs/images/n8n-execution.jpg) | **Execution history.** Every run is inspectable node by node — which is how the bugs below were found. |
 
 ---
