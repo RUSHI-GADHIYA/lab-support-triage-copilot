@@ -1,0 +1,20 @@
+# Secrets - never commit a populated .env
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Local logging store
+*.db
+triage_log.db
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
