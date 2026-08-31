@@ -8,12 +8,17 @@ A diagnostics lab emails support: *"Our HPLC stopped syncing runs to LIMS after 
 
 > **Status:** built, running, and verified end to end against a real HubSpot portal and Slack workspace — not a mockup. All four sample tickets have been through the live pipeline. 15 mocked tests + 4 live API tests, all green.
 
-<!-- Add your recording link here once uploaded -->
-**Demo video:** _(2:45 walkthrough — link to be added)_
+<!--
+  Recording a walkthrough? docs/demo-script.md is a word-for-word 2:45 script.
+  Add the link here when you have one:
+  **Demo video:** https://...
+-->
 
 ---
 
 ## What it looks like
+
+The screenshots below are from a live run against a real HubSpot portal and Slack workspace.
 
 | | |
 |---|---|
